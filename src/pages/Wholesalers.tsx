@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { dataService } from '../lib/dataService';
 import type { Wholesaler } from '../types';
 import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
 import {
   Search,
-  Download,
   Trash2,
   Phone,
   MessageCircle,
@@ -20,7 +17,6 @@ import {
   FileDown,
   Edit2,
   Package,
-  Plus,
   X,
   User,
   MapPinned
@@ -332,37 +328,6 @@ export const Wholesalers = () => {
       });
   }, [wholesalers, searchTerm, locationFilter, sortField, selectedLang, translationMap]);
 
-  const exportToExcel = () => {
-    const exportData = filteredAndSortedWholesalers.map((w, index) => {
-      const cleanName = isRawUuidOrId(w.wholesaler_name)
-        ? `Wholesaler #${index + 1}`
-        : w.wholesaler_name;
-      const cleanLoc = isRawUuidOrId(w.location_text) ? 'General' : w.location_text;
-
-      return {
-        [ui.slNo]: index + 1,
-        [selectedLang === 'kn'
-          ? 'ಹೋಲ್‌ಸೇಲರ್ ಹೆಸರು (Wholesaler Name)'
-          : selectedLang === 'hi'
-          ? 'होलसेलर का नाम (Wholesaler Name)'
-          : 'Wholesaler Name']: t(cleanName),
-        [ui.mobileNumber]: w.mobile_number,
-        [selectedLang === 'kn'
-          ? 'ಸ್ಥಳ (Location)'
-          : selectedLang === 'hi'
-          ? 'स्थान (Location)'
-          : 'Location']: t(cleanLoc) || '-',
-        [selectedLang === 'kn' ? 'ದಿನಾಂಕ' : selectedLang === 'hi' ? 'दिनांक' : 'Added On']:
-          new Date(w.created_at).toLocaleDateString()
-      };
-    });
-
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Wholesalers');
-    XLSX.writeFile(wb, `Wholesaler_Contacts_${selectedLang.toUpperCase()}.xlsx`);
-  };
-
   const buildExportRows = () =>
     filteredAndSortedWholesalers.map((w, index) => {
       const cleanName = isRawUuidOrId(w.wholesaler_name)
@@ -398,12 +363,7 @@ export const Wholesalers = () => {
           ? 'ಸ್ಥಳ (Location)'
           : selectedLang === 'hi'
           ? 'स्थान (Location)'
-          : 'Location',
-      box1: '1',
-      box2: '2',
-      box3: '3',
-      box4: '4',
-      box5: '5'
+          : 'Location'
     };
 
     const title =
@@ -435,7 +395,8 @@ export const Wholesalers = () => {
         subtitle,
         headers,
         rows,
-        filename: `Wholesaler_Records_${selectedLang.toUpperCase()}.pdf`
+        filename: `Wholesaler_Records_${selectedLang.toUpperCase()}.pdf`,
+        includeBoxes: false
       });
 
       toast.success('PDF downloaded successfully!', { id: toastId });
@@ -459,7 +420,8 @@ export const Wholesalers = () => {
         subtitle,
         headers,
         rows,
-        filename: `Wholesaler_Records_${selectedLang.toUpperCase()}.docx`
+        filename: `Wholesaler_Records_${selectedLang.toUpperCase()}.docx`,
+        includeBoxes: false
       });
 
       toast.success('Word file downloaded successfully!', { id: toastId });
@@ -589,24 +551,6 @@ export const Wholesalers = () => {
               )}
               {ui.downloadWord}
             </button>
-
-            {/* Export to Excel */}
-            <button
-              onClick={exportToExcel}
-              className="flex items-center px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm text-sm font-semibold cursor-pointer"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              {ui.exportExcel}
-            </button>
-
-            {/* Add Wholesaler Button */}
-            <Link
-              to="/add-shop?type=wholesaler"
-              className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-sm text-sm font-semibold"
-            >
-              <Plus className="w-4 h-4 mr-1.5" />
-              <span>Add Wholesaler</span>
-            </Link>
           </div>
         </div>
 

@@ -39,6 +39,7 @@ export interface WordExportConfig {
   };
   rows: WordShopRow[];
   filename?: string;
+  includeBoxes?: boolean;
 }
 
 /**
@@ -68,7 +69,8 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
     subtitle,
     headers,
     rows,
-    filename = 'Shop_Records.docx'
+    filename = 'Shop_Records.docx',
+    includeBoxes = true
   } = config;
 
   const simpleBorder = {
@@ -84,12 +86,35 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
     right: simpleBorder,
   };
 
-  // 9 Columns: Sl No (600), Shop Name (2600), Mobile (1450), Location (1450), 5 Boxes (740 each = 3700) -> Total 9800 DXA
+  const colWidths = includeBoxes
+    ? { slNo: 600, shopName: 2600, mobile: 1450, location: 1450 }
+    : { slNo: 800, shopName: 4000, mobile: 2200, location: 2800 };
+
+  const boxHeaderCells = includeBoxes
+    ? [headers.box1 || '1', headers.box2 || '2', headers.box3 || '3', headers.box4 || '4', headers.box5 || '5'].map(
+        (label) =>
+          new TableCell({
+            width: { size: 740, type: WidthType.DXA },
+            borders: cellBorders,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 80, after: 80 },
+                children: [
+                  new TextRun({ text: label, bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
+                ]
+              })
+            ]
+          })
+      )
+    : [];
+
+  // 9 Columns with boxes or 4 Columns without boxes -> Total 9800 DXA
   const headerRow = new TableRow({
     tableHeader: true,
     children: [
       new TableCell({
-        width: { size: 600, type: WidthType.DXA },
+        width: { size: colWidths.slNo, type: WidthType.DXA },
         borders: cellBorders,
         children: [
           new Paragraph({
@@ -102,7 +127,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
         ]
       }),
       new TableCell({
-        width: { size: 2600, type: WidthType.DXA },
+        width: { size: colWidths.shopName, type: WidthType.DXA },
         borders: cellBorders,
         children: [
           new Paragraph({
@@ -114,7 +139,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
         ]
       }),
       new TableCell({
-        width: { size: 1450, type: WidthType.DXA },
+        width: { size: colWidths.mobile, type: WidthType.DXA },
         borders: cellBorders,
         children: [
           new Paragraph({
@@ -126,7 +151,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
         ]
       }),
       new TableCell({
-        width: { size: 1450, type: WidthType.DXA },
+        width: { size: colWidths.location, type: WidthType.DXA },
         borders: cellBorders,
         children: [
           new Paragraph({
@@ -137,84 +162,35 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
           })
         ]
       }),
-      // 5 spacious empty box column headers
-      new TableCell({
-        width: { size: 740, type: WidthType.DXA },
-        borders: cellBorders,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
-            children: [
-              new TextRun({ text: headers.box1 || '1', bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
-            ]
-          })
-        ]
-      }),
-      new TableCell({
-        width: { size: 740, type: WidthType.DXA },
-        borders: cellBorders,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
-            children: [
-              new TextRun({ text: headers.box2 || '2', bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
-            ]
-          })
-        ]
-      }),
-      new TableCell({
-        width: { size: 740, type: WidthType.DXA },
-        borders: cellBorders,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
-            children: [
-              new TextRun({ text: headers.box3 || '3', bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
-            ]
-          })
-        ]
-      }),
-      new TableCell({
-        width: { size: 740, type: WidthType.DXA },
-        borders: cellBorders,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
-            children: [
-              new TextRun({ text: headers.box4 || '4', bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
-            ]
-          })
-        ]
-      }),
-      new TableCell({
-        width: { size: 740, type: WidthType.DXA },
-        borders: cellBorders,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { before: 80, after: 80 },
-            children: [
-              new TextRun({ text: headers.box5 || '5', bold: true, size: 20, font: FONT_NAME, color: DARK_BLACK })
-            ]
-          })
-        ]
-      }),
+      ...boxHeaderCells
     ]
   });
 
-  // Data rows: simple borders, no shading, extra spacious empty boxes
+  // Data rows: simple borders, no shading
   const dataRows = rows.map((r) => {
     const cleanShopName = isRawUuidOrId(r.shopName) ? `Shop #${r.slNo}` : r.shopName;
     const cleanLocation = isRawUuidOrId(r.location) ? 'General' : r.location;
 
+    const boxDataCells = includeBoxes
+      ? [0, 1, 2, 3, 4].map(
+          () =>
+            new TableCell({
+              width: { size: 740, type: WidthType.DXA },
+              borders: cellBorders,
+              children: [
+                new Paragraph({
+                  spacing: { before: 200, after: 200 },
+                  children: []
+                })
+              ]
+            })
+        )
+      : [];
+
     return new TableRow({
       children: [
         new TableCell({
-          width: { size: 600, type: WidthType.DXA },
+          width: { size: colWidths.slNo, type: WidthType.DXA },
           borders: cellBorders,
           children: [
             new Paragraph({
@@ -225,7 +201,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
           ]
         }),
         new TableCell({
-          width: { size: 2600, type: WidthType.DXA },
+          width: { size: colWidths.shopName, type: WidthType.DXA },
           borders: cellBorders,
           children: [
             new Paragraph({
@@ -235,7 +211,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
           ]
         }),
         new TableCell({
-          width: { size: 1450, type: WidthType.DXA },
+          width: { size: colWidths.mobile, type: WidthType.DXA },
           borders: cellBorders,
           children: [
             new Paragraph({
@@ -245,7 +221,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
           ]
         }),
         new TableCell({
-          width: { size: 1450, type: WidthType.DXA },
+          width: { size: colWidths.location, type: WidthType.DXA },
           borders: cellBorders,
           children: [
             new Paragraph({
@@ -254,57 +230,7 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
             })
           ]
         }),
-        // 5 Extra spacious empty boxes for every shop (wide + generous vertical spacing)
-        new TableCell({
-          width: { size: 740, type: WidthType.DXA },
-          borders: cellBorders,
-          children: [
-            new Paragraph({
-              spacing: { before: 200, after: 200 },
-              children: []
-            })
-          ]
-        }),
-        new TableCell({
-          width: { size: 740, type: WidthType.DXA },
-          borders: cellBorders,
-          children: [
-            new Paragraph({
-              spacing: { before: 200, after: 200 },
-              children: []
-            })
-          ]
-        }),
-        new TableCell({
-          width: { size: 740, type: WidthType.DXA },
-          borders: cellBorders,
-          children: [
-            new Paragraph({
-              spacing: { before: 200, after: 200 },
-              children: []
-            })
-          ]
-        }),
-        new TableCell({
-          width: { size: 740, type: WidthType.DXA },
-          borders: cellBorders,
-          children: [
-            new Paragraph({
-              spacing: { before: 200, after: 200 },
-              children: []
-            })
-          ]
-        }),
-        new TableCell({
-          width: { size: 740, type: WidthType.DXA },
-          borders: cellBorders,
-          children: [
-            new Paragraph({
-              spacing: { before: 200, after: 200 },
-              children: []
-            })
-          ]
-        }),
+        ...boxDataCells
       ]
     });
   });
@@ -316,13 +242,13 @@ export async function downloadShopRecordsWord(config: WordExportConfig): Promise
         children: [
           new TableCell({
             width: { size: 9800, type: WidthType.DXA },
-            columnSpan: 9,
+            columnSpan: includeBoxes ? 9 : 4,
             borders: cellBorders,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 spacing: { before: 120, after: 120 },
-                children: [new TextRun({ text: 'No shop records found.', font: FONT_NAME, color: DARK_BLACK })]
+                children: [new TextRun({ text: 'No records found.', font: FONT_NAME, color: DARK_BLACK })]
               })
             ]
           })

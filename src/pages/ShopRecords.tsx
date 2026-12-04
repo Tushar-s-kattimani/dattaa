@@ -3,10 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { dataService } from '../lib/dataService';
 import type { Shop, Location } from '../types';
 import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
 import {
   Search,
-  Download,
   Trash2,
   Phone,
   MessageCircle,
@@ -252,37 +250,6 @@ export const ShopRecords = () => {
       (l.id && (l.id === s.location_id || String(l.id) === String(s.location_id))) ||
       (s.location?.location_name && l.location_name.trim().toLowerCase() === s.location.location_name.trim().toLowerCase())
     ) || s.location;
-  };
-
-  const exportToExcel = () => {
-    const exportData = filteredAndSortedShops.map((shop, index) => {
-      const matchedLoc = findShopLocation(shop);
-      let locationName = matchedLoc?.location_name || shop.location?.location_name;
-      if (!locationName || isRawUuidOrId(locationName)) {
-        locationName = 'General';
-      }
-
-      let areaName = matchedLoc?.area || shop.location?.area;
-      if (!areaName || isRawUuidOrId(areaName)) {
-        areaName = '-';
-      }
-
-      const cleanShopName = isRawUuidOrId(shop.shop_name) ? `Shop #${index + 1}` : shop.shop_name;
-
-      return {
-        [ui.slNo]: index + 1,
-        [selectedLang === 'kn' ? 'ಅಂಗಡಿಯ ಹೆಸರು (Shop Name)' : selectedLang === 'hi' ? 'दुकान का नाम (Shop Name)' : 'Shop Name']: t(cleanShopName),
-        [ui.mobileNumber]: shop.mobile_number,
-        [selectedLang === 'kn' ? 'ಸ್ಥಳ (Location)' : selectedLang === 'hi' ? 'स्थान (Location)' : 'Location']: t(locationName) || '-',
-        [selectedLang === 'kn' ? 'ಪ್ರದೇಶ (Area)' : selectedLang === 'hi' ? 'क्षेत्र (Area)' : 'Area']: t(areaName) || '-',
-        [selectedLang === 'kn' ? 'ದಿನಾಂಕ' : selectedLang === 'hi' ? 'दिनांक' : 'Added On']: new Date(shop.created_at).toLocaleDateString()
-      };
-    });
-
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Shops');
-    XLSX.writeFile(wb, `Shop_Contacts_${selectedLang.toUpperCase()}.xlsx`);
   };
 
   const exportToPdf = async () => {
@@ -561,15 +528,6 @@ export const ShopRecords = () => {
                 <FileDown className="w-4 h-4 mr-2" />
               )}
               {ui.downloadWord}
-            </button>
-
-            {/* Export to Excel */}
-            <button
-              onClick={exportToExcel}
-              className="flex items-center px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-sm text-sm font-semibold cursor-pointer"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              {ui.exportExcel}
             </button>
           </div>
         </div>

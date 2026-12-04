@@ -28,17 +28,18 @@ export interface PdfConfig {
   };
   rows: PdfRow[];
   filename?: string;
+  includeBoxes?: boolean;
 }
 
 /**
  * Generates and downloads a clean, simple bordered PDF table without design/shading.
  * - Simple 1px black borders on all cells.
  * - Pure white background (no design/colors/shading).
- * - Generous, spacious 5 empty check boxes (62px width x 46px height) for every shop.
+ * - Optionally includes 5 empty check boxes (default true for Shop Records).
  * - Font: Bookman Old Style, dark black.
  */
 export async function downloadShopRecordsPdf(config: PdfConfig): Promise<void> {
-  const { title, subtitle, headers, rows, filename = 'Shop_Records.pdf' } = config;
+  const { title, subtitle, headers, rows, filename = 'Shop_Records.pdf', includeBoxes = true } = config;
 
   // Create temporary container offscreen
   const container = document.createElement('div');
@@ -70,12 +71,14 @@ export async function downloadShopRecordsPdf(config: PdfConfig): Promise<void> {
       <td style="border: 1px solid #000000; padding: 8px 10px; font-size: 11px; color: #000000; font-family: 'Bookman Old Style', serif;">
         ${cleanLocation}
       </td>
+      ${includeBoxes ? `
       <!-- 5 extra spacious empty boxes for every shop -->
       <td style="border: 1px solid #000000; width: 62px; height: 46px; text-align: center; vertical-align: middle; padding: 0; background-color: #ffffff;">&nbsp;</td>
       <td style="border: 1px solid #000000; width: 62px; height: 46px; text-align: center; vertical-align: middle; padding: 0; background-color: #ffffff;">&nbsp;</td>
       <td style="border: 1px solid #000000; width: 62px; height: 46px; text-align: center; vertical-align: middle; padding: 0; background-color: #ffffff;">&nbsp;</td>
       <td style="border: 1px solid #000000; width: 62px; height: 46px; text-align: center; vertical-align: middle; padding: 0; background-color: #ffffff;">&nbsp;</td>
       <td style="border: 1px solid #000000; width: 62px; height: 46px; text-align: center; vertical-align: middle; padding: 0; background-color: #ffffff;">&nbsp;</td>
+      ` : ''}
     </tr>
   `;
   }).join('');
@@ -96,18 +99,19 @@ export async function downloadShopRecordsPdf(config: PdfConfig): Promise<void> {
     <table style="width: 100%; border-collapse: collapse; border: 1px solid #000000; font-family: 'Bookman Old Style', serif;">
       <thead>
         <tr style="background-color: #ffffff;">
-          <th style="border: 1px solid #000000; padding: 8px 6px; text-align: center; width: 38px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
+          <th style="border: 1px solid #000000; padding: 8px 6px; text-align: center; width: ${includeBoxes ? '38px' : '60px'}; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.slNo}
           </th>
-          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: 220px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
+          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: ${includeBoxes ? '220px' : '320px'}; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.shopName}
           </th>
-          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: 105px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
+          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: ${includeBoxes ? '105px' : '170px'}; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.mobileNumber}
           </th>
-          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: 115px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
+          <th style="border: 1px solid #000000; padding: 8px 10px; text-align: left; width: ${includeBoxes ? '115px' : '250px'}; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.location}
           </th>
+          ${includeBoxes ? `
           <th style="border: 1px solid #000000; padding: 8px 4px; text-align: center; width: 62px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.box1 || '1'}
           </th>
@@ -123,13 +127,14 @@ export async function downloadShopRecordsPdf(config: PdfConfig): Promise<void> {
           <th style="border: 1px solid #000000; padding: 8px 4px; text-align: center; width: 62px; font-size: 11px; font-weight: 700; color: #000000; font-family: 'Bookman Old Style', serif;">
             ${headers.box5 || '5'}
           </th>
+          ` : ''}
         </tr>
       </thead>
       <tbody>
         ${rows.length === 0 ? `
           <tr>
-            <td colspan="9" style="border: 1px solid #000000; padding: 24px; text-align: center; color: #000000; font-size: 12px; font-family: 'Bookman Old Style', serif;">
-              No shop records found.
+            <td colspan="${includeBoxes ? 9 : 4}" style="border: 1px solid #000000; padding: 24px; text-align: center; color: #000000; font-size: 12px; font-family: 'Bookman Old Style', serif;">
+              No records found.
             </td>
           </tr>
         ` : rowsHtml}
