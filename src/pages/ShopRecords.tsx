@@ -16,10 +16,12 @@ import {
   Check,
   FileText,
   FileDown,
-  Edit2
+  Edit2,
+  MessageSquareText
 } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { EditShopModal } from '../components/EditShopModal';
+import { BulkSmsModal, type SmsRecipient } from '../components/BulkSmsModal';
 import {
   SUPPORTED_LANGUAGES,
   UI_STRINGS,
@@ -43,6 +45,8 @@ export const ShopRecords = () => {
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkSmsOpen, setIsBulkSmsOpen] = useState(false);
 
   // Language state - defaults to Kannada ('kn')
   const [selectedLang, setSelectedLang] = useState<SupportedLanguage>(() => {
@@ -427,12 +431,40 @@ export const ShopRecords = () => {
       }
     });
 
-  // Pagination logic
+  // Pagination
   const totalPages = Math.ceil(filteredAndSortedShops.length / itemsPerPage);
   const currentShops = filteredAndSortedShops.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
   );
+
+  const selectedSet = new Set(selectedIds);
+  const allFilteredSelected =
+    filteredAndSortedShops.length > 0 && filteredAndSortedShops.every(s => selectedSet.has(s.id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      const visibleIds = new Set(filteredAndSortedShops.map(s => s.id));
+      setSelectedIds(prev => prev.filter(id => !visibleIds.has(id)));
+    } else {
+      setSelectedIds(prev => Array.from(new Set([...prev, ...filteredAndSortedShops.map(s => s.id)])));
+    }
+  };
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
+
+  const smsRecipients: SmsRecipient[] = filteredAndSortedShops.map((shop) => {
+    const matchedLoc = findShopLocation(shop);
+    const locName = t(matchedLoc?.location_name || shop.location?.location_name) || '';
+    return {
+      id: shop.id,
+      name: t(shop.shop_name) || shop.shop_name,
+      subLabel: locName,
+      mobileNumber: shop.mobile_number
+    };
+  });
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200">
@@ -529,6 +561,26 @@ export const ShopRecords = () => {
               )}
               {ui.downloadWord}
             </button>
+
+            {/* Bulk SMS Button */}
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredAndSortedShops.length === 0) {
+                  toast.error('No shops available to message');
+                  return;
+                }
+                setIsBulkSmsOpen(true);
+              }}
+              className="flex items-center px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors shadow-sm text-sm font-semibold cursor-pointer"
+              title="Send Bulk SMS to selected or all filtered shops"
+            >
+              <MessageSquareText className="w-4 h-4 mr-2" />
+              <span>
+                {ui.bulkSms}
+                {selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -588,6 +640,15 @@ export const ShopRecords = () => {
         <table className="min-w-full divide-y divide-black text-black">
           <thead className="bg-slate-100">
             <tr>
+              <th scope="col" className="pl-5 pr-2 py-3.5 text-left w-10">
+                <input
+                  type="checkbox"
+                  checked={allFilteredSelected}
+                  onChange={toggleSelectAll}
+                  className="h-4 w-4 rounded border-slate-400 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                  title="Select all filtered shops for Bulk SMS"
+                />
+              </th>
               <th scope="col" className="px-6 py-3.5 text-left text-xs font-bold text-black uppercase tracking-wider">
                 {ui.slNo}
               </th>
@@ -608,7 +669,7 @@ export const ShopRecords = () => {
           <tbody className="bg-white divide-y divide-slate-200">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-black">
+                <td colSpan={6} className="px-6 py-12 text-center text-black">
                   <div className="flex items-center justify-center space-x-2">
                     <Loader2 className="w-5 h-5 animate-spin text-black" />
                     <span>{ui.loading}</span>
@@ -617,7 +678,7 @@ export const ShopRecords = () => {
               </tr>
             ) : currentShops.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-black text-sm">
+                <td colSpan={6} className="px-6 py-12 text-center text-black text-sm">
                   {ui.noShopsFound}
                 </td>
               </tr>
@@ -631,6 +692,15 @@ export const ShopRecords = () => {
 
                 return (
                   <tr key={shop.id} className="hover:bg-slate-100/60 transition-colors">
+                    <td className="pl-5 pr-2 py-4 whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(shop.id)}
+                        onChange={() => toggleSelectRow(shop.id)}
+                        className="h-4 w-4 rounded border-slate-400 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                        aria-label={`Select ${shop.shop_name}`}
+                      />
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-black font-semibold">
                       {(currentPage - 1) * itemsPerPage + index + 1}
                     </td>
@@ -773,6 +843,15 @@ export const ShopRecords = () => {
         onClose={() => setEditingShop(null)}
         onSave={handleSaveShop}
       />
+
+      {isBulkSmsOpen && (
+        <BulkSmsModal
+          title={`${ui.bulkSms} — ${ui.shopRecords}`}
+          recipients={smsRecipients}
+          initialSelectedIds={selectedIds}
+          onClose={() => setIsBulkSmsOpen(false)}
+        />
+      )}
     </div>
   );
 };
