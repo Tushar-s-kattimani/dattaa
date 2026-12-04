@@ -2,8 +2,27 @@ import { useEffect, useState } from 'react';
 import { dataService } from '../lib/dataService';
 import toast from 'react-hot-toast';
 import type { Location } from '../types';
-import { Trash2, Edit2, MapPin, ArrowUp, ArrowDown, Check, ListOrdered } from 'lucide-react';
+import {
+  Trash2,
+  Edit2,
+  MapPin,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  ListOrdered,
+  Fingerprint,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
+import {
+  getBiometricStatus,
+  registerFingerprint,
+  removeFingerprint,
+  setAutoPromptOnMobile,
+  verifyFingerprint,
+  type BiometricStatus,
+} from '../lib/biometricAuth';
 
 export const Settings = () => {
   const [locations, setLocations] = useState<Location[]>([]);
@@ -14,6 +33,8 @@ export const Settings = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [orderInputs, setOrderInputs] = useState<Record<string, number>>({});
   const [isSavingOrders, setIsSavingOrders] = useState(false);
+  const [biometricStatus, setBiometricStatus] = useState<BiometricStatus | null>(null);
+  const [isBiometricBusy, setIsBiometricBusy] = useState(false);
 
   // Form state - location name, order number, and default flag
   const [formData, setFormData] = useState({
@@ -42,9 +63,54 @@ export const Settings = () => {
     }
   };
 
+  const refreshBiometricStatus = async () => {
+    const status = await getBiometricStatus();
+    setBiometricStatus(status);
+  };
+
   useEffect(() => {
     fetchLocations();
+    void refreshBiometricStatus();
   }, []);
+
+  const handleEnableFingerprint = async () => {
+    setIsBiometricBusy(true);
+    const result = await registerFingerprint();
+    setIsBiometricBusy(false);
+    await refreshBiometricStatus();
+    if (result.ok) {
+      toast.success('Fingerprint Lock enabled! You can now unlock with your fingerprint.');
+    } else {
+      toast.error(result.error || 'Could not enable fingerprint lock');
+    }
+  };
+
+  const handleTestFingerprint = async () => {
+    setIsBiometricBusy(true);
+    const result = await verifyFingerprint();
+    setIsBiometricBusy(false);
+    if (result.ok) {
+      toast.success('Fingerprint matched successfully!');
+    } else {
+      toast.error(result.error || 'Fingerprint did not match');
+    }
+  };
+
+  const handleRemoveFingerprint = async () => {
+    removeFingerprint();
+    await refreshBiometricStatus();
+    toast.success('Fingerprint Lock removed. App will use PIN only.');
+  };
+
+  const handleToggleAutoPromptMobile = async (enabled: boolean) => {
+    setAutoPromptOnMobile(enabled);
+    await refreshBiometricStatus();
+    toast.success(
+      enabled
+        ? 'Mobile lock screen will automatically ask for fingerprint'
+        : 'Manual tap required for fingerprint on mobile lock screen'
+    );
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -201,6 +267,98 @@ export const Settings = () => {
 
   return (
     <div className="space-y-6">
+      {/* App Lock & Fingerprint Security Card */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start space-x-3">
+            <div
+              className={`p-2.5 rounded-xl flex-shrink-0 ${
+                biometricStatus?.isEnrolled
+                  ? 'bg-emerald-50 text-emerald-600'
+                  : 'bg-blue-50 text-blue-600'
+              }`}
+            >
+              <Fingerprint className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-bold text-slate-900 text-base">
+                  Fingerprint App Lock
+                </h3>
+                {biometricStatus?.isEnrolled ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Enabled
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                    PIN Only
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 mt-1">
+                {biometricStatus?.isEnrolled
+                  ? 'When locked on mobile, the app asks for your fingerprint, verifies it, and unlocks automatically. Your 4-digit PIN remains available as backup.'
+                  : biometricStatus?.isPlatformAvailable
+                  ? 'Use your mobile fingerprint sensor (or device biometric) to unlock Shop Contact Manager quickly.'
+                  : biometricStatus && !biometricStatus.isSecureContext
+                  ? 'Fingerprint lock requires HTTPS (or localhost) in mobile browsers.'
+                  : 'No fingerprint or platform biometric lock detected on this browser/device. PIN lock remains active.'}
+              </p>
+
+              {biometricStatus?.isEnrolled && (
+                <label className="mt-3 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={biometricStatus.autoPromptOnMobile}
+                    onChange={(e) => void handleToggleAutoPromptMobile(e.target.checked)}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded cursor-pointer"
+                  />
+                  <Smartphone className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Automatically ask for fingerprint on mobile lock screen</span>
+                </label>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
+            {biometricStatus?.isPlatformAvailable && !biometricStatus.isEnrolled && (
+              <button
+                type="button"
+                disabled={isBiometricBusy}
+                onClick={() => void handleEnableFingerprint()}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <Fingerprint className="w-4 h-4" />
+                <span>{isBiometricBusy ? 'Scanning...' : 'Set Up Fingerprint Lock'}</span>
+              </button>
+            )}
+
+            {biometricStatus?.isEnrolled && (
+              <>
+                <button
+                  type="button"
+                  disabled={isBiometricBusy}
+                  onClick={() => void handleTestFingerprint()}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Fingerprint className="w-4 h-4 text-blue-600" />
+                  <span>{isBiometricBusy ? 'Checking...' : 'Test Fingerprint'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBiometricBusy}
+                  onClick={() => void handleRemoveFingerprint()}
+                  className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-lg border border-red-200 transition-colors cursor-pointer"
+                >
+                  Remove
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Information Header Banner */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start space-x-3 text-blue-900">
         <ListOrdered className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />

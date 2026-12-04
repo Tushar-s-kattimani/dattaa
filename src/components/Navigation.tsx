@@ -85,7 +85,7 @@ export const Navigation = () => {
                 type="button"
                 onClick={() => lockAppSession()}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors border border-slate-200 cursor-pointer"
-                title="Lock Application (Requires PIN 0801 to unlock)"
+                title="Lock Application (Requires PIN or Fingerprint to unlock)"
               >
                 <Lock className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden sm:inline">Lock</span>
