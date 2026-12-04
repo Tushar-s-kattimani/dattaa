@@ -21,3 +21,15 @@ export type Shop = {
   updated_at: string;
   location?: Location; // joined data
 };
+
+export type Wholesaler = {
+  id: string;
+  wholesaler_name: string;
+  contact_person: string | null;
+  mobile_number: string;
+  location_text: string;
+  full_address: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};

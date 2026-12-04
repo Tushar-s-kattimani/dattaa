@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Store, List, Settings, LayoutDashboard, PlusCircle, Lock } from 'lucide-react';
+import { Store, List, Settings, LayoutDashboard, PlusCircle, Lock, Package } from 'lucide-react';
 import { dataService } from '../lib/dataService';
 import { lockAppSession } from './AppLock';
 import clsx from 'clsx';
@@ -16,6 +16,7 @@ export const Navigation = () => {
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'Add Shop', path: '/add-shop', icon: PlusCircle },
     { name: 'Shop Records', path: '/records', icon: List },
+    { name: 'Wholesalers', path: '/wholesalers', icon: Package },
     { name: 'Settings', path: '/settings', icon: Settings },
   ];
 
@@ -97,7 +98,7 @@ export const Navigation = () => {
 
       {/* Mobile Bottom Navigation Bar (Features / Menu Down) */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-5 h-16">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -127,8 +128,8 @@ export const Navigation = () => {
                     >
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] mt-0.5 tracking-tight font-medium">
-                      {item.name}
+                    <span className="text-[10px] mt-0.5 tracking-tight font-medium truncate max-w-full px-0.5">
+                      {item.name === 'Shop Records' ? 'Records' : item.name}
                     </span>
                   </>
                 )}

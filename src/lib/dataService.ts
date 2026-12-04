@@ -1,4 +1,4 @@
-import type { Location, Shop } from '../types';
+import type { Location, Shop, Wholesaler } from '../types';
 
 const DEFAULT_INITIAL_LOCATIONS: Location[] = [
   { id: 'loc-1', location_name: 'Main Market', order_number: 1, district: 'Central', taluk: 'City', area: 'Commercial Zone', is_default: true, created_at: new Date().toISOString() },
@@ -357,6 +357,193 @@ export const dataService = {
         totalLocations: locs.length,
         shopsAddedToday
       };
+    }
+  },
+
+  // Wholesalers
+  getWholesalers: async (): Promise<Wholesaler[]> => {
+    try {
+      const res = await fetch('/api/wholesalers');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to fetch wholesalers');
+      }
+      const data: Wholesaler[] = await res.json();
+      localStorage.setItem('shop_manager_wholesalers', JSON.stringify(data));
+      return data;
+    } catch (err: any) {
+      console.warn('API error, reading wholesalers local fallback:', err);
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      return raw ? JSON.parse(raw) : [];
+    }
+  },
+
+  saveWholesaler: async (wholesalerData: {
+    wholesaler_name: string;
+    contact_person?: string;
+    mobile_number: string;
+    location_text: string;
+    full_address?: string;
+    notes?: string;
+  }): Promise<Wholesaler> => {
+    let clientError: Error | null = null;
+    try {
+      const res = await fetch('/api/wholesalers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(wholesalerData)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const message = err.error || 'Failed to save wholesaler';
+        if (res.status >= 400 && res.status < 500) {
+          clientError = new Error(message);
+          throw clientError;
+        }
+        throw new Error(message);
+      }
+
+      const saved: Wholesaler = await res.json();
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      const list: Wholesaler[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem('shop_manager_wholesalers', JSON.stringify([saved, ...list.filter(w => w.id !== saved.id)]));
+      return saved;
+    } catch (err: any) {
+      if (clientError) throw clientError;
+      console.warn('API error, saving wholesaler to local fallback:', err);
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      const wholesalers: Wholesaler[] = raw ? JSON.parse(raw) : [];
+
+      const trimmedMobile = wholesalerData.mobile_number.trim();
+      if (wholesalers.some(w => w.mobile_number === trimmedMobile)) {
+        throw new Error('A wholesaler with this mobile number already exists');
+      }
+
+      const newWholesaler: Wholesaler = {
+        id: 'wholesaler_' + Date.now(),
+        wholesaler_name: wholesalerData.wholesaler_name.trim(),
+        contact_person: wholesalerData.contact_person?.trim() || null,
+        mobile_number: trimmedMobile,
+        location_text: wholesalerData.location_text.trim(),
+        full_address: wholesalerData.full_address?.trim() || null,
+        notes: wholesalerData.notes?.trim() || null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      wholesalers.unshift(newWholesaler);
+      localStorage.setItem('shop_manager_wholesalers', JSON.stringify(wholesalers));
+      return newWholesaler;
+    }
+  },
+
+  updateWholesaler: async (
+    id: string,
+    wholesalerData: {
+      wholesaler_name: string;
+      contact_person?: string;
+      mobile_number: string;
+      location_text: string;
+      full_address?: string;
+      notes?: string;
+    }
+  ): Promise<Wholesaler> => {
+    let clientError: Error | null = null;
+    try {
+      const res = await fetch(`/api/wholesalers/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(wholesalerData)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const message = err.error || 'Failed to update wholesaler';
+        if (res.status >= 400 && res.status < 500) {
+          clientError = new Error(message);
+          throw clientError;
+        }
+        throw new Error(message);
+      }
+
+      const updated: Wholesaler = await res.json();
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      if (raw) {
+        const list: Wholesaler[] = JSON.parse(raw);
+        localStorage.setItem(
+          'shop_manager_wholesalers',
+          JSON.stringify(list.map(w => (w.id === id ? updated : w)))
+        );
+      }
+      return updated;
+    } catch (err: any) {
+      if (clientError) throw clientError;
+      console.warn('API error, updating wholesaler in local fallback:', err);
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      const wholesalers: Wholesaler[] = raw ? JSON.parse(raw) : [];
+
+      const trimmedMobile = wholesalerData.mobile_number.trim();
+      if (wholesalers.some(w => w.id !== id && w.mobile_number === trimmedMobile)) {
+        throw new Error('A wholesaler with this mobile number already exists');
+      }
+
+      let updatedItem: Wholesaler | null = null;
+      const updatedList = wholesalers.map(w => {
+        if (w.id === id) {
+          updatedItem = {
+            ...w,
+            wholesaler_name: wholesalerData.wholesaler_name.trim(),
+            mobile_number: trimmedMobile,
+            location_text: wholesalerData.location_text.trim(),
+            contact_person: wholesalerData.contact_person !== undefined ? wholesalerData.contact_person.trim() : w.contact_person,
+            full_address: wholesalerData.full_address !== undefined ? wholesalerData.full_address.trim() : w.full_address,
+            notes: wholesalerData.notes !== undefined ? wholesalerData.notes.trim() : w.notes,
+            updated_at: new Date().toISOString()
+          };
+          return updatedItem;
+        }
+        return w;
+      });
+
+      if (!updatedItem) {
+        throw new Error('Wholesaler not found');
+      }
+
+      localStorage.setItem('shop_manager_wholesalers', JSON.stringify(updatedList));
+      return updatedItem;
+    }
+  },
+
+  deleteWholesaler: async (id: string, password = '151571'): Promise<void> => {
+    let clientError: Error | null = null;
+    try {
+      const res = await fetch(`/api/wholesalers/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-delete-password': password }
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const message = err.error || 'Failed to delete wholesaler';
+        if (res.status >= 400 && res.status < 500) {
+          clientError = new Error(message);
+          throw clientError;
+        }
+        throw new Error(message);
+      }
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      if (raw) {
+        const list: Wholesaler[] = JSON.parse(raw);
+        localStorage.setItem('shop_manager_wholesalers', JSON.stringify(list.filter(w => w.id !== id)));
+      }
+    } catch (err: any) {
+      if (clientError) throw clientError;
+      console.warn('API error, deleting wholesaler from local fallback:', err);
+      const raw = localStorage.getItem('shop_manager_wholesalers');
+      if (raw) {
+        const list: Wholesaler[] = JSON.parse(raw);
+        localStorage.setItem('shop_manager_wholesalers', JSON.stringify(list.filter(w => w.id !== id)));
+      }
     }
   }
 };

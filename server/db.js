@@ -81,5 +81,28 @@ const shopSchema = new mongoose.Schema({
   }
 });
 
+// Wholesaler Schema
+const wholesalerSchema = new mongoose.Schema({
+  wholesaler_name: { type: String, required: true },
+  contact_person: { type: String, default: '' },
+  mobile_number: { type: String, required: true, unique: true },
+  location_text: { type: String, required: true },
+  full_address: { type: String, default: '' },
+  notes: { type: String, default: '' },
+  created_at: { type: Date, default: Date.now },
+  updated_at: { type: Date, default: Date.now }
+}, {
+  toJSON: {
+    virtuals: true,
+    transform: (doc, ret) => {
+      ret.id = ret._id.toString();
+      delete ret._id;
+      delete ret.__v;
+      return ret;
+    }
+  }
+});
+
 export const Location = mongoose.models.Location || mongoose.model('Location', locationSchema);
 export const Shop = mongoose.models.Shop || mongoose.model('Shop', shopSchema);
+export const Wholesaler = mongoose.models.Wholesaler || mongoose.model('Wholesaler', wholesalerSchema);

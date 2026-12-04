@@ -1,6 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import { connectDB, Location, Shop, isDBConnected } from './db.js';
+import { connectDB, Location, Shop, Wholesaler, isDBConnected } from './db.js';
 
 const router = express.Router();
 
@@ -401,6 +401,125 @@ router.delete('/shops/:id', async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error('Error deleting shop:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// --- WHOLESALERS ---
+
+// GET /api/wholesalers
+router.get('/wholesalers', async (req, res) => {
+  try {
+    const wholesalers = await Wholesaler.find().sort({ created_at: -1 });
+    res.json(wholesalers.map(w => w.toJSON()));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/wholesalers
+router.post('/wholesalers', async (req, res) => {
+  try {
+    const { wholesaler_name, contact_person, mobile_number, location_text, full_address, notes } = req.body;
+
+    if (!wholesaler_name || !mobile_number || !location_text || !location_text.trim()) {
+      return res.status(400).json({ error: 'Wholesaler name, mobile number, and location are required' });
+    }
+
+    const trimmedMobile = mobile_number.trim();
+    const existing = await Wholesaler.findOne({ mobile_number: trimmedMobile });
+    if (existing) {
+      return res.status(400).json({ error: 'A wholesaler with this mobile number already exists' });
+    }
+
+    const newWholesaler = new Wholesaler({
+      wholesaler_name: wholesaler_name.trim(),
+      contact_person: contact_person?.trim() || '',
+      mobile_number: trimmedMobile,
+      location_text: location_text.trim(),
+      full_address: full_address?.trim() || '',
+      notes: notes?.trim() || ''
+    });
+
+    const saved = await newWholesaler.save();
+    res.status(201).json(saved.toJSON());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/wholesalers/:id
+router.put('/wholesalers/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { wholesaler_name, contact_person, mobile_number, location_text, full_address, notes } = req.body;
+
+    if (!wholesaler_name || !mobile_number || !location_text || !location_text.trim()) {
+      return res.status(400).json({ error: 'Wholesaler name, mobile number, and location are required' });
+    }
+
+    const trimmedMobile = mobile_number.trim();
+    const mongoose = (await import('mongoose')).default;
+
+    const duplicateQuery = mongoose.Types.ObjectId.isValid(id)
+      ? { mobile_number: trimmedMobile, _id: { $ne: id } }
+      : { mobile_number: trimmedMobile, $nor: [{ _id: id }, { id: id }] };
+
+    const duplicate = await Wholesaler.findOne(duplicateQuery);
+    if (duplicate) {
+      return res.status(400).json({ error: 'A wholesaler with this mobile number already exists' });
+    }
+
+    const updateFields = {
+      wholesaler_name: wholesaler_name.trim(),
+      mobile_number: trimmedMobile,
+      location_text: location_text.trim(),
+      updated_at: new Date()
+    };
+    if (contact_person !== undefined) updateFields.contact_person = contact_person?.trim() || '';
+    if (full_address !== undefined) updateFields.full_address = full_address?.trim() || '';
+    if (notes !== undefined) updateFields.notes = notes?.trim() || '';
+
+    let updated = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      updated = await Wholesaler.findByIdAndUpdate(id, { $set: updateFields }, { new: true });
+    } else {
+      updated = await Wholesaler.findOneAndUpdate(
+        { $or: [{ _id: id }, { id }] },
+        { $set: updateFields },
+        { new: true }
+      );
+    }
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Wholesaler not found' });
+    }
+
+    res.json(updated.toJSON());
+  } catch (err) {
+    console.error('Error updating wholesaler:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/wholesalers/:id
+router.delete('/wholesalers/:id', async (req, res) => {
+  try {
+    const pwd = req.headers['x-delete-password'] || req.body?.password;
+    if (pwd !== '151571') {
+      return res.status(403).json({ error: 'Unauthorized: Invalid deletion password' });
+    }
+
+    const { id } = req.params;
+    const mongoose = (await import('mongoose')).default;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      await Wholesaler.findByIdAndDelete(id);
+    } else {
+      await Wholesaler.deleteOne({ $or: [{ _id: id }, { id }] }).catch(() => null);
+    }
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting wholesaler:', err);
     res.status(500).json({ error: err.message });
   }
 });

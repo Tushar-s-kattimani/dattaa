@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { AddShop } from './pages/AddShop';
 import { ShopRecords } from './pages/ShopRecords';
+import { Wholesalers } from './pages/Wholesalers';
 import { Settings } from './pages/Settings';
 import { AppLock } from './components/AppLock';
 
@@ -39,6 +40,7 @@ function App() {
             <Route index element={<Dashboard />} />
             <Route path="add-shop" element={<AddShop />} />
             <Route path="records" element={<ShopRecords />} />
+            <Route path="wholesalers" element={<Wholesalers />} />
             <Route path="settings" element={<Settings />} />
             {/* Fallback catch-all: always navigate to Dashboard */}
             <Route path="*" element={<Navigate to="/" replace />} />
